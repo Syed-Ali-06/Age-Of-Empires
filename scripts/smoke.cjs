@@ -22,7 +22,7 @@ for (const name of ['house', 'castle', 'tree']) {
   }
 }
 assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'kaykit', 'LICENSE.txt')), 'Missing CC0 asset licence');
-assert.match(html, /three@0\.128\.0/);
+assert.match(html, /three-r128\.min\.js/);
 const threePath = path.join(__dirname, '..', 'assets', 'vendor', 'three-r128.min.js');
 const loaderPath = path.join(__dirname, '..', 'assets', 'vendor', 'GLTFLoader-r128.js');
 assert.ok(fs.existsSync(threePath), 'Three.js must be vendored locally, not depend on a CDN');
