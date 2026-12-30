@@ -52,7 +52,7 @@ function advanceAge(){let p=localPlayer(),level=S.age[p],cost=level===1?{food:50
 function techMenu(){let a=$('actions'),p=localPlayer();a.innerHTML='';for(let [t,c]of Object.entries(UPGRADE)){let b=document.createElement('button');b.textContent=t+' · '+Object.values(c).reduce((x,y)=>x+y,0);b.onclick=()=>{if(S.players[p].tech[t])return toast('Already researched');if(!costOK(p,c))return toast('Not enough resources');if(role==='online'&&!window._host){sendRemote({type:'tech',tech:t});return}pay(p,c);S.players[p].tech[t]=true;if(t==='forging')S.players[p].units.forEach(u=>u.atk+=3);toast(t+' researched');syncUI()};a.appendChild(b)}let back=document.createElement('button');back.textContent='Back';back.onclick=renderActions;a.appendChild(back)}
 function help(){toast('Select units, then tap a destination. Tap Gather, then a resource. Build houses for population. Laptop: drag to box-select, right-click to move, WASD/arrows to pan, wheel to zoom. Phone: drag to pan, pinch to zoom. Destroy the rival Town Centre or hold a Wonder to win.')}
 function tileFree(x,y){return x>=1&&y>=1&&x<W-1&&y<H-1&&!S.players.some(p=>p.buildings.some(b=>Math.abs(b.x-x)<1.2&&Math.abs(b.y-y)<1.2))&&!S.resources.some(r=>r.x===x&&r.y===y)}
-function moveTo(u,x,y){u.target={x,y};u.task=null}
+function moveTo(u,x,y){u.target={x,y};u.task=null}function moveGroup(units,x,y){const mode=units[0]?.formation||'Line';units.forEach((u,i)=>{const n=units.length,row=Math.floor(i/3),col=i%3,dx=mode==='Column'?0:(col-(Math.min(n,3)-1)/2)*.9,dy=mode==='Column'?(i-(n-1)/2)*.9:row*.85+(mode==='Wedge'?Math.abs(col-1)*.45:0);moveTo(u,x+dx,y+dy)})}
 function nearestResource(u){return S.resources.filter(r=>r.amount>0).sort((a,b)=>dist(u,a)-dist(u,b))[0]}
 function gather(u,r){u.task={kind:'gather',id:r.id};u.target={x:r.x,y:r.y}}
 function issueAt(x,y){
@@ -72,7 +72,7 @@ function issueAt(x,y){
    if(!tileFree(x,y))return toast('Cannot build there');
    pay(p,c);const b=addBuilding(p,type,x,y);b.progress=.15;toast('Construction started.');syncUI();return;
   }
-  if(m==='move'){selected.forEach(u=>moveTo(u,x,y));return}if(m==='guard'){const ally=S.players[p].units.find(u=>dist(u,{x,y})<.8);if(!ally)return toast('Tap a friendly unit.');selected.forEach(u=>{u.guardId=ally.id;u.target={x:ally.x,y:ally.y}});return}if(m==='gather'){const r=S.resources.find(r=>dist(r,{x,y})<2&&r.amount>0);if(!r)return toast('Tap closer to a resource');selected.filter(u=>u.type==='villager').forEach(u=>gather(u,r));return}
+  if(m==='move'){moveGroup(selected,x,y);return}if(m==='guard'){const ally=S.players[p].units.find(u=>dist(u,{x,y})<.8);if(!ally)return toast('Tap a friendly unit.');selected.forEach(u=>{u.guardId=ally.id;u.target={x:ally.x,y:ally.y}});return}if(m==='gather'){const r=S.resources.find(r=>dist(r,{x,y})<2&&r.amount>0);if(!r)return toast('Tap closer to a resource');selected.filter(u=>u.type==='villager').forEach(u=>gather(u,r));return}
   if(m==='repair'){const b=S.players[p].buildings.find(b=>dist(b,{x,y})<2&&b.hp<b.max);if(!b)return toast('No damaged friendly building there');selected.forEach(u=>{if(u.type==='villager')u.task={kind:'repair',id:b.id}});return}
   if(m==='rally'){S.players[p].rally={x,y};selected.forEach(u=>u.rally={x,y});const b=selected[0];if(b&&b.queue)b.rally={x,y};return}
   if(m==='attack'){selected.forEach(u=>{u.target={x,y};u.task={kind:'attackmove'}});return}if(m==='patrol'){selected.forEach(u=>{u.patrol={a:{x:u.x,y:u.y},b:{x,y},returning:false};u.target={x,y};u.task={kind:'patrol'}});return}if(m==='garrison'){const b=S.players[p].buildings.find(b=>['tc','tower','castle'].includes(b.type)&&dist(b,{x,y})<2);if(!b)return toast('Tap close to a Town Centre, tower or castle.');b.garrisoned=b.garrisoned||[];selected.forEach(u=>{if(u.p===p&&!u.garrisoned&&b.garrisoned.length<8){u.garrisoned=b.id;u.target=null;u.task=null;b.garrisoned.push(u.id)}});syncUI();return}
@@ -80,7 +80,9 @@ function issueAt(x,y){
  if(selected.length){
   const friendly=S.players[p].units.find(u=>dist(u,{x,y})<.75)||S.players[p].buildings.find(b=>dist(b,{x,y})<1);
   if(friendly){selected=[friendly];syncUI();return}
-  selected.forEach(u=>{if(u.type==='villager'){const r=S.resources.find(r=>dist(r,{x,y})<1.8&&r.amount>0);if(r)gather(u,r);else moveTo(u,x,y)}else moveTo(u,x,y)});return;
+  const enemy=S.players[1-p].units.find(u=>dist(u,{x,y})<.85)||S.players[1-p].buildings.find(b=>dist(b,{x,y})<1.1);
+  if(enemy){selected.forEach(u=>{u.target={x:enemy.x,y:enemy.y};u.attackTarget=enemy.id});return}
+  const workers=selected.filter(u=>u.type==='villager'),resource=S.resources.find(r=>dist(r,{x,y})<1.8&&r.amount>0);if(workers.length&&resource)workers.forEach(u=>gather(u,resource));const army=selected.filter(u=>u.type!=='villager');moveGroup(army.length?army:selected.filter(u=>u.type==='villager'&&!resource),x,y);return;
  }
  const hit=S.players[p].units.find(u=>dist(u,{x,y})<.75)||S.players[p].buildings.find(b=>dist(b,{x,y})<1);
  selected=hit?[hit]:[];syncUI();
@@ -150,7 +152,7 @@ function update(dt){
      else target.hp=Math.min(target.max,target.hp+dt*8);
     }
    }
-   if(u.garrisoned)continue;
+   if(u.garrisoned)continue;if(u.guardId){const guard=pl.units.find(x=>x.id===u.guardId);if(!guard)u.guardId=null;else if(dist(u,guard)>1.4)u.target={x:guard.x+.65,y:guard.y+.65};else u.target=null}
    if(u.task?.kind==='patrol'&&!u.target&&u.patrol){u.patrol.returning=!u.patrol.returning;const point=u.patrol.returning?u.patrol.a:u.patrol.b;u.target={x:point.x,y:point.y}}
    if(u.target){
     const dx=u.target.x-u.x,dy=u.target.y-u.y,d=Math.hypot(dx,dy);
@@ -195,7 +197,7 @@ function peerJoin(){let code=$('room').value.trim();if(!code)return toast('Enter
 function applyRemote(cmd){
  if(!S||!cmd)return;const p=1,pl=S.players[p],units=pl.units.filter(u=>cmd.ids?.includes(u.id)),buildings=pl.buildings.filter(b=>cmd.ids?.includes(b.id));
  if(cmd.type==='move'||cmd.type==='order'){
-  if(cmd.type==='move')units.forEach(u=>moveTo(u,cmd.x,cmd.y));
+  if(cmd.type==='move')moveGroup(units,cmd.x,cmd.y);
   else if(cmd.mode.startsWith('build:')){const type=cmd.mode.split(':')[1],cost=BUILD[type];if(cost&&costOK(p,cost)&&tileFree(cmd.x,cmd.y)){pay(p,cost);const b=addBuilding(p,type,cmd.x,cmd.y);b.progress=.15}}
   else if(cmd.mode==='gather'){const r=S.resources.find(r=>dist(r,{x:cmd.x,y:cmd.y})<2&&r.amount>0);if(r)units.filter(u=>u.type==='villager').forEach(u=>gather(u,r))}
   else if(cmd.mode==='repair'){const b=pl.buildings.find(b=>dist(b,{x:cmd.x,y:cmd.y})<2&&b.hp<b.max);if(b)units.filter(u=>u.type==='villager').forEach(u=>u.task={kind:'repair',id:b.id})}
