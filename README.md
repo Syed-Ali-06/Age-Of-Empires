@@ -7,7 +7,8 @@ An original browser-based medieval real-time strategy game, inspired by classic 
 - Responsive landscape RTS command HUD for phones and laptops, with a minimap, selection information, contextual action grid and map-drag / box-select toggle.
 - Three.js angled 3D battlefield with low-poly terrain, water features, stylised trees, distinct procedural buildings, unit figures, fog and age-based building appearance.
 - Vendored CC0 KayKit Medieval Hexagon models: house, castle and tree, including their glTF buffers, shared texture and original licence in `assets/kaykit/`. Remaining unit/building visuals are lightweight procedural Three.js meshes.
-- Touch tap selection, touch drag-to-pan, pinch zoom, mouse selection/drag-box selection, right-click move, mouse-wheel zoom and WASD/arrow-key camera movement.
+- Tap-to-select, tap ground to move, tap an enemy to attack, tap a resource to gather, drag box selection, pinch zoom, mouse-wheel zoom, right-click move and WASD/arrow-key camera movement. The HUD includes a Map drag / Box select mode switch.
+- Contextual villager economy/military build menus, repair, garrison and stop; military move, attack-move, patrol, guard, stances, formations and stop; building training, research, rally points and queue cancellation.
 - Random land maps, resource nodes, fog of war and a minimap.
 - Food, wood, gold and stone; trees, berries, deer, sheep and mines.
 - Villagers gather, carry resources to a Town Centre or nearby drop-off building, and deposit them.
