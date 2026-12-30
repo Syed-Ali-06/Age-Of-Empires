@@ -13,6 +13,21 @@ assert.equal(new Set(ids).size, ids.length, 'HTML contains duplicate IDs');
 const references = [...script.matchAll(/\$\(['"]([^'"]+)['"]\)/g)].map(m => m[1]);
 for (const id of new Set(references)) assert.ok(ids.includes(id), 'Missing DOM element #' + id);
 
+// Verify the vendored CC0 glTF models and every relative dependency.
+for (const name of ['house', 'castle', 'tree']) {
+  const gltfPath = path.join(__dirname, '..', 'assets', 'kaykit', name + '.gltf');
+  const gltf = JSON.parse(fs.readFileSync(gltfPath, 'utf8'));
+  for (const uri of [...gltf.buffers.map(x => x.uri), ...gltf.images.map(x => x.uri)]) {
+    assert.ok(fs.existsSync(path.join(path.dirname(gltfPath), uri)), name + ' missing asset dependency ' + uri);
+  }
+}
+assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'kaykit', 'LICENSE.txt')), 'Missing CC0 asset licence');
+assert.match(html, /three@0\\.128\\.0/);
+assert.match(html, /GLTFLoader\\.js/);
+assert.match(script, /inputMode==='pan'/);
+assert.match(script, /function renderThree\\(/);
+
+
 function boot(width, height) {
   const noop = () => {};
   const context = new Proxy({}, {
@@ -48,6 +63,7 @@ function boot(width, height) {
   elements.solo.onclick();
   assert.ok(elements.overlay.classList.contains('hidden'), 'Practice did not close the start overlay');
   assert.ok(elements.actions.children.some(b => b.textContent === 'Build'), 'Core Build action did not appear');
+  assert.ok(elements.actions.children.some(b => /Map drag|Box select/.test(b.textContent)), 'Map drag / box select toggle missing');
   assert.ok(elements.actions.children.some(b => b.textContent === 'Villager'), 'Core Villager action did not appear');
   for (let i = 0; i < 8; i++) {
     const frame = frames.shift();
