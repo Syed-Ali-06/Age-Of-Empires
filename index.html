@@ -23,7 +23,7 @@ function renderActions(){
  let a=$('actions');a.innerHTML='';
  const add=(label,fn,disabled=false)=>{let b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;a.appendChild(b)};
  if(!S)return;const p=localPlayer();
- if(!selected.length){add('Villager',()=>spawn('villager'),!S.players[p].buildings.some(b=>b.type==='tc'));add('Build',buildMenu);add('Advance Age',advanceAge,S.age[p]>=4);add('Tech',()=>techMenu());add('Resign',()=>{S.winner=1-p;toast('You resigned.')});add('Help',help);return}
+ if(!selected.length){add('Villager',()=>spawn('villager'),!S.players[p].buildings.some(b=>b.type==='tc'));add('Build',buildMenu);add('Advance Age',advanceAge,S.age[p]>=4);add('Tech',()=>techMenu());add('Resign',()=>{if(role==='online'&&!window._host)sendRemote({type:'resign'});else S.winner=1-p;toast('You resigned.')});add('Help',help);return}
  const u=selected[0];if(u.p!==p){add('Cancel',()=>{selected=[];syncUI()});return}
  if(u.type==='villager'){add('Gather',()=>{commandMode='gather';toast('Tap a resource node.')});add('Build',buildMenu);add('Repair',()=>{commandMode='repair';toast('Tap a damaged friendly building.')});add('Stop',()=>selected.forEach(x=>{x.task=null;x.target=null}))}
  else if(S.players[p].buildings.includes(u)){const options={tc:['villager'],barracks:['infantry','spearman'],range:['archer','skirmisher'],stable:['cavalry','scout'],siege:['siege','ram'],monastery:['monk'],dock:['galley','fishing']}[u.type]||[];for(const type of options)add(unitName(type),()=>spawn(type,u),S.age[p]<(type==='siege'||type==='ram'||type==='galley'?2:1));add('Set rally point',()=>{commandMode='rally';toast('Tap a rally destination.')});if(u.queue?.length)add('Queue: '+u.queue.length,()=>toast('Training: '+u.queue.map(q=>unitName(q.type)).join(', ')))}
@@ -42,21 +42,48 @@ function spawn(type,b){
 }
 function buildMenu(){let opts=['house','farm','mill','lumbercamp','miningcamp','market','dock','barracks','range','stable','siege','blacksmith','monastery','wall','gate','tower','castle','wonder'];$('actions').innerHTML='';for(let t of opts){let b=document.createElement('button');b.textContent=t+' · '+Object.values(BUILD[t]).reduce((a,v)=>a+v,0);b.onclick=()=>{commandMode='build:'+t;toast('Tap a clear tile to place '+t+'.')};$('actions').appendChild(b)}let back=document.createElement('button');back.textContent='Back';back.onclick=()=>renderActions();$('actions').appendChild(back)}
 function advanceAge(){let p=localPlayer(),level=S.age[p],cost=level===1?{food:500,gold:200}:level===2?{food:800,gold:400}:level===3?{food:1000,gold:800}:null;if(!cost){toast('You have reached the Imperial Age.');return}if(role==='online'&&!window._host){sendRemote({type:'age'});return}if(!costOK(p,cost)){toast('Not enough resources for the next age.');return}pay(p,cost);S.age[p]++;syncUI();toast('Advanced to Age '+['','Dark','Feudal','Castle','Imperial'][S.age[p]]+'!')}
-function techMenu(){let a=$('actions');a.innerHTML='';for(let [t,c]of Object.entries(UPGRADE)){let b=document.createElement('button');b.textContent=t+' · '+Object.values(c).reduce((x,y)=>x+y,0);b.onclick=()=>{if(S.players[0].tech[t])return toast('Already researched');if(!costOK(0,c))return toast('Not enough resources');pay(0,c);S.players[0].tech[t]=true;if(t==='forging')S.players[0].units.forEach(u=>u.atk+=3);toast(t+' researched');syncUI()};a.appendChild(b)}let back=document.createElement('button');back.textContent='Back';back.onclick=renderActions;a.appendChild(back)}
+function techMenu(){let a=$('actions'),p=localPlayer();a.innerHTML='';for(let [t,c]of Object.entries(UPGRADE)){let b=document.createElement('button');b.textContent=t+' · '+Object.values(c).reduce((x,y)=>x+y,0);b.onclick=()=>{if(S.players[p].tech[t])return toast('Already researched');if(!costOK(p,c))return toast('Not enough resources');if(role==='online'&&!window._host){sendRemote({type:'tech',tech:t});return}pay(p,c);S.players[p].tech[t]=true;if(t==='forging')S.players[p].units.forEach(u=>u.atk+=3);toast(t+' researched');syncUI()};a.appendChild(b)}let back=document.createElement('button');back.textContent='Back';back.onclick=renderActions;a.appendChild(back)}
 function help(){toast('Select units, then tap a destination. Villagers gather by tapping trees, berries, animals or mines. Build houses for population. Destroy the red Town Centre to win.')}
 function tileFree(x,y){return x>=1&&y>=1&&x<W-1&&y<H-1&&!S.players.some(p=>p.buildings.some(b=>Math.abs(b.x-x)<1.2&&Math.abs(b.y-y)<1.2))&&!S.resources.some(r=>r.x===x&&r.y===y)}
 function moveTo(u,x,y){u.target={x,y};u.task=null}
 function nearestResource(u){return S.resources.filter(r=>r.amount>0).sort((a,b)=>dist(u,a)-dist(u,b))[0]}
 function gather(u,r){u.task={kind:'gather',id:r.id};u.target={x:r.x,y:r.y}}
-function issueAt(x,y){if(commandMode){let m=commandMode;commandMode=null;if(m.startsWith('build:')){let type=m.split(':')[1],c=BUILD[type];if(!costOK(0,c))return toast('Not enough resources');if(!tileFree(x,y))return toast('Cannot build there');pay(0,c);let b=addBuilding(0,type,x,y);b.progress=.15;toast('Construction started.');syncUI();return}if(m==='gather'){let r=S.resources.find(r=>dist(r,{x,y})<2&&r.amount>0);if(!r)return toast('Tap closer to a resource');selected.filter(u=>u.type==='villager').forEach(u=>gather(u,r));return}if(m==='repair'){let b=S.players[0].buildings.find(b=>dist(b,{x,y})<2&&b.hp<b.max);if(!b)return toast('No damaged friendly building there');selected.forEach(u=>{if(u.type==='villager')u.task={kind:'repair',id:b.id}});return}if(m==='rally'){S.players[0].rally={x,y};selected.forEach(u=>u.rally={x,y});return}if(m==='attack'){selected.forEach(u=>{u.target={x,y};u.task={kind:'attackmove'}});return}}
-if(selected.length){selected.forEach(u=>{if(u.type==='villager'){let r=S.resources.find(r=>dist(r,{x,y})<1.8&&r.amount>0);if(r)gather(u,r);else moveTo(u,x,y)}else moveTo(u,x,y)});return}let hit=S.players[0].units.find(u=>dist(u,{x,y})<.75)||S.players[0].buildings.find(b=>dist(b,{x,y})<1);if(hit){selected=[hit];syncUI()}else{selected=[];syncUI()}}
+function issueAt(x,y){
+ const p=localPlayer();
+ if(role==='online'&&!window._host){
+  if(commandMode){sendRemote({type:'order',mode:commandMode,x,y,ids:selected.map(u=>u.id)});commandMode=null;return}
+  if(selected.length){sendRemote({type:'move',x,y,ids:selected.map(u=>u.id)});return}
+  const hit=S.players[p].units.find(u=>dist(u,{x,y})<.75)||S.players[p].buildings.find(b=>dist(b,{x,y})<1);
+  selected=hit?[hit]:[];syncUI();return;
+ }
+ if(commandMode){
+  const m=commandMode;commandMode=null;
+  if(m.startsWith('build:')){
+   const type=m.split(':')[1],c=BUILD[type];
+   if(!costOK(p,c))return toast('Not enough resources');
+   if(!tileFree(x,y))return toast('Cannot build there');
+   pay(p,c);const b=addBuilding(p,type,x,y);b.progress=.15;toast('Construction started.');syncUI();return;
+  }
+  if(m==='gather'){const r=S.resources.find(r=>dist(r,{x,y})<2&&r.amount>0);if(!r)return toast('Tap closer to a resource');selected.filter(u=>u.type==='villager').forEach(u=>gather(u,r));return}
+  if(m==='repair'){const b=S.players[p].buildings.find(b=>dist(b,{x,y})<2&&b.hp<b.max);if(!b)return toast('No damaged friendly building there');selected.forEach(u=>{if(u.type==='villager')u.task={kind:'repair',id:b.id}});return}
+  if(m==='rally'){S.players[p].rally={x,y};selected.forEach(u=>u.rally={x,y});const b=selected[0];if(b&&b.queue)b.rally={x,y};return}
+  if(m==='attack'||m==='patrol'){selected.forEach(u=>{u.target={x,y};u.task={kind:m==='attack'?'attackmove':'patrol'}});return}
+ }
+ if(selected.length){
+  const friendly=S.players[p].units.find(u=>dist(u,{x,y})<.75)||S.players[p].buildings.find(b=>dist(b,{x,y})<1);
+  if(friendly){selected=[friendly];syncUI();return}
+  selected.forEach(u=>{if(u.type==='villager'){const r=S.resources.find(r=>dist(r,{x,y})<1.8&&r.amount>0);if(r)gather(u,r);else moveTo(u,x,y)}else moveTo(u,x,y)});return;
+ }
+ const hit=S.players[p].units.find(u=>dist(u,{x,y})<.75)||S.players[p].buildings.find(b=>dist(b,{x,y})<1);
+ selected=hit?[hit]:[];syncUI();
+}
 function worldPos(e){let r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left-cam.x)/cam.z/TILE,y:(e.clientY-r.top-cam.y)/cam.z/TILE}}
 function resize(){let r=canvas.getBoundingClientRect();canvas.width=Math.floor(r.width*devicePixelRatio);canvas.height=Math.floor(r.height*devicePixelRatio);ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);mini.width=260;mini.height=180}window.addEventListener('resize',resize);resize();
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){let a=[...pointers.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),z:cam.z};drag=null;return}let p=worldPos(e);drag={sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,wx:p.x,wy:p.y,pan:e.button===1||e.shiftKey};});
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2&&pinch){let a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);cam.z=clamp(pinch.z*d/pinch.d,.55,1.8);return}if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(drag.pan||((e.pointerType==='touch'||e.button===1||e.shiftKey)&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>8)){cam.x+=dx;cam.y+=dy;drag.pan=true}drag.x=e.clientX;drag.y=e.clientY});
 canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;if(!drag)return;let moved=Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy),d=drag;drag=null;if(!d.pan&&moved<12){let p=worldPos(e);issueAt(p.x,p.y)}else if(!d.pan){let r=canvas.getBoundingClientRect(),x1=(Math.min(d.sx,e.clientX)-r.left-cam.x)/cam.z/TILE,x2=(Math.max(d.sx,e.clientX)-r.left-cam.x)/cam.z/TILE,y1=(Math.min(d.sy,e.clientY)-r.top-cam.y)/cam.z/TILE,y2=(Math.max(d.sy,e.clientY)-r.top-cam.y)/cam.z/TILE;selected=S.players[0].units.filter(u=>u.x>=x1&&u.x<=x2&&u.y>=y1&&u.y<=y2);syncUI()}});
 canvas.addEventListener('wheel',e=>{cam.z=clamp(cam.z*(e.deltaY<0?1.1:.9),.55,1.8);e.preventDefault()},{passive:false});
-canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(!S||!selected.length)return;let p=worldPos(e);selected.forEach(u=>moveTo(u,p.x,p.y));});
+canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(!S||!selected.length)return;let p=worldPos(e);if(role==='online'&&!window._host)sendRemote({type:'move',x:p.x,y:p.y,ids:selected.map(u=>u.id)});else selected.forEach(u=>moveTo(u,p.x,p.y));});
 mini.addEventListener('pointerdown',e=>{if(!S)return;let r=mini.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;cam.x=canvas.clientWidth/2-x*TILE*cam.z;cam.y=canvas.clientHeight/2-y*TILE*cam.z;});
 window.addEventListener('keydown',e=>{if(!S||e.target.matches('input,select,textarea'))return;let k=e.key.toLowerCase(),step=42;if(k==='w'||k==='arrowup')cam.y+=step;if(k==='s'||k==='arrowdown')cam.y-=step;if(k==='a'||k==='arrowleft')cam.x+=step;if(k==='d'||k==='arrowright')cam.x-=step;if(k==='escape'){commandMode=null;selected=[];syncUI()}if(k==='h'){selected=[S.players[0].buildings.find(b=>b.type==='tc')].filter(Boolean);syncUI();}});
 let weather={kind:'clear',timer:0,cycle:0};
@@ -141,7 +168,21 @@ function update(dt){
 function loop(t){let dt=Math.min(.05,(t-last)/1000||.016);last=t;acc+=dt;if(acc>.05){if(role!=='online'||window._host)update(acc);acc=0;syncResources();}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 function peerHost(){if(!window.Peer)return toast('Peer connection library did not load. Refresh and try again.');let code=Math.random().toString(36).slice(2,9);peer=new Peer('realm-'+code);peer.on('open',()=>{window._host=true;role='online';$('overlay').classList.add('hidden');$('status').textContent='Waiting for friend';toast('Room code: '+code.toUpperCase()+' — share it with your friend');$('room').value=code.toUpperCase();makeGame($('faction').value,'online');peer.on('connection',c=>{conn=c;c.on('open',()=>{onlineReady=true;toast('Friend connected!');conn.send({kind:'state',state:S})});c.on('data',d=>{if(d.kind==='cmd'){applyRemote(d.cmd)}else if(d.kind==='hello')conn.send({kind:'state',state:S})})})});peer.on('error',e=>toast('Connection error: '+e.type));}
 function peerJoin(){let code=$('room').value.trim();if(!code)return toast('Enter your friend’s room code');if(!window.Peer)return toast('PeerJS failed to load.');peer=new Peer();peer.on('open',()=>{let c=peer.connect('realm-'+code.toLowerCase());conn=c;c.on('open',()=>{role='online';window._host=false;conn.send({kind:'hello'});toast('Connected. Waiting for host state.')});c.on('data',d=>{if(d.kind==='state'){S=d.state;$('overlay').classList.add('hidden');syncUI()} });});peer.on('error',e=>toast('Could not join: '+e.type+'. Check the code and try again.'))}
-function applyRemote(cmd){if(!S)return;if(cmd.type==='move'){let u=S.players[1].units.find(x=>x.id===cmd.id);if(u)u.target=cmd.target}if(cmd.type==='build'){let p=S.players[1];if(costOK(1,BUILD[cmd.build])){pay(1,BUILD[cmd.build]);addBuilding(1,cmd.build,cmd.x,cmd.y)}}}
+function applyRemote(cmd){
+ if(!S||!cmd)return;const p=1,pl=S.players[p],units=pl.units.filter(u=>cmd.ids?.includes(u.id));
+ if(cmd.type==='move'||cmd.type==='order'){
+  if(cmd.type==='move')units.forEach(u=>moveTo(u,cmd.x,cmd.y));
+  else if(cmd.mode.startsWith('build:')){const type=cmd.mode.split(':')[1],cost=BUILD[type];if(cost&&costOK(p,cost)&&tileFree(cmd.x,cmd.y)){pay(p,cost);const b=addBuilding(p,type,cmd.x,cmd.y);b.progress=.15}}
+  else if(cmd.mode==='gather'){const r=S.resources.find(r=>dist(r,{x:cmd.x,y:cmd.y})<2&&r.amount>0);if(r)units.filter(u=>u.type==='villager').forEach(u=>gather(u,r))}
+  else if(cmd.mode==='repair'){const b=pl.buildings.find(b=>dist(b,{x:cmd.x,y:cmd.y})<2&&b.hp<b.max);if(b)units.filter(u=>u.type==='villager').forEach(u=>u.task={kind:'repair',id:b.id})}
+  else if(cmd.mode==='rally'){pl.rally={x:cmd.x,y:cmd.y};units.forEach(u=>u.rally={x:cmd.x,y:cmd.y})}
+  else if(cmd.mode==='attack'||cmd.mode==='patrol')units.forEach(u=>{u.target={x:cmd.x,y:cmd.y};u.task={kind:cmd.mode==='attack'?'attackmove':'patrol'}});
+  return;
+ }
+ if(cmd.type==='train'){const base=pl.buildings.find(b=>b.id===cmd.buildingId),type=cmd.unitType,cost=UNIT[type]||{},allowed={villager:['tc'],infantry:['barracks'],spearman:['barracks'],archer:['range'],skirmisher:['range'],cavalry:['stable'],scout:['stable'],siege:['siege'],ram:['siege'],monk:['monastery'],galley:['dock'],fishing:['dock']};if(base&&allowed[type]?.includes(base.type)&&pl.pop<pl.cap&&costOK(p,cost)){pay(p,cost);base.queue.push({type,remaining:TRAIN_TIME[type]||15})}return}
+ if(cmd.type==='age'){const level=S.age[p],cost=level===1?{food:500,gold:200}:level===2?{food:800,gold:400}:level===3?{food:1000,gold:800}:null;if(cost&&costOK(p,cost)){pay(p,cost);S.age[p]++}return}
+ if(cmd.type==='resign')S.winner=0;
+}
 $('solo').onclick=()=>makeGame($('faction').value,'solo');$('host').onclick=()=>{peerHost();};$('join').onclick=peerJoin;$('help').onclick=help;
 })();
 </script></body></html>
