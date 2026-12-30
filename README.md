@@ -4,7 +4,9 @@ An original browser-based medieval real-time strategy game, inspired by classic 
 
 ## Current playable foundation
 
-- Responsive browser layout intended for phones and laptops.
+- Responsive landscape RTS command HUD for phones and laptops, with a minimap, selection information, contextual action grid and map-drag / box-select toggle.
+- Three.js angled 3D battlefield with low-poly terrain, water features, stylised trees, distinct procedural buildings, unit figures, fog and age-based building appearance.
+- Vendored CC0 KayKit Medieval Hexagon models: house, castle and tree, including their glTF buffers, shared texture and original licence in `assets/kaykit/`. Remaining unit/building visuals are lightweight procedural Three.js meshes.
 - Touch tap selection, touch drag-to-pan, pinch zoom, mouse selection/drag-box selection, right-click move, mouse-wheel zoom and WASD/arrow-key camera movement.
 - Random land maps, resource nodes, fog of war and a minimap.
 - Food, wood, gold and stone; trees, berries, deer, sheep and mines.
@@ -23,9 +25,15 @@ An original browser-based medieval real-time strategy game, inspired by classic 
 2. On mobile, use landscape orientation for the clearest battlefield view.
 3. On desktop, use the mouse and keyboard controls listed in the in-game help.
 
+## 3D asset credits
+
+The bundled house, castle and tree models come from KayKit's Medieval Hexagon Pack, licensed CC0 1.0. Original pack: https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0. The original licence is included at `assets/kaykit/LICENSE.txt`.
+
+Three.js is loaded from jsDelivr at runtime; the game retains a 2D fallback if WebGL or the 3D library is unavailable.
+
 ## Build checks
 
-Every GitHub Pages deployment runs `node scripts/smoke.cjs` first. It checks JavaScript syntax, duplicate/missing DOM IDs, initialisation, Practice vs AI startup, animation frames and the Build menu at simulated desktop and mobile viewport sizes.
+Every GitHub Pages deployment runs `node scripts/smoke.cjs` first. It checks JavaScript syntax, duplicate/missing DOM IDs, all bundled glTF dependencies, the CC0 licence, Three.js/GLTFLoader references, initialisation, Practice vs AI startup, animation frames, the Build menu and map-control toggle at simulated desktop and mobile viewport sizes.
 
 This automated smoke test is not a full browser test and does not verify real WebRTC connections or actual touch hardware.
 
