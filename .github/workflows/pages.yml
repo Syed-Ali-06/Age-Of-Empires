@@ -8,11 +8,12 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  group: pages-deploy
   cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
