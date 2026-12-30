@@ -38,7 +38,7 @@ function boot(width, height) {
     const listeners = {};
     const classes = new Set();
     return {
-      id, children: [], listeners, style: {}, value: '', textContent: '', disabled: false,
+      id, children: [], listeners, dataset: {}, style: {}, value: '', textContent: '', disabled: false,
       classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
       addEventListener: (name, fn) => { listeners[name] = fn; },
       appendChild(child) { this.children.push(child); },
