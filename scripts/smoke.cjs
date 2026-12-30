@@ -22,8 +22,8 @@ for (const name of ['house', 'castle', 'tree']) {
   }
 }
 assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'kaykit', 'LICENSE.txt')), 'Missing CC0 asset licence');
-assert.match(html, /three@0\\.128\\.0/);
-assert.match(html, /GLTFLoader\\.js/);
+assert.match(html, /three@0\.128\.0/);
+assert.match(html, /GLTFLoader\.js/);
 assert.match(script, /inputMode==='pan'/);
 assert.match(script, /function renderThree\\(/);
 
