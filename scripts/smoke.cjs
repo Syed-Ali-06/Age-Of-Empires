@@ -24,6 +24,11 @@ for (const name of ['house', 'castle', 'tree']) {
 assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'kaykit', 'LICENSE.txt')), 'Missing CC0 asset licence');
 assert.match(html, /three@0\.128\.0/);
 assert.match(html, /GLTFLoader\.js/);
+assert.match(html, /\.three-world\{[^}]*z-index:2;pointer-events:none/, '3D canvas must render above the 2D input canvas without blocking input');
+assert.match(html, /#world\{[^}]*z-index:1;background:transparent;pointer-events:auto/, '2D interaction canvas must remain transparent and interactive above the page');
+assert.ok(script.includes("Three.js initialisation failed:"), 'WebGL initialisation failures must be visible to the user');
+assert.ok(script.includes("Three.js frame render failed:"), 'WebGL render failures must be visible to the user');
+
 assert.match(script, /inputMode==='pan'/);
 assert.ok(script.includes('function renderThree('), 'Three.js render loop missing');
 assert.ok(script.includes('function createBuilding3(b){const age=S.age[b.p],asset='), '3D building age must be defined before bundled model branch');
