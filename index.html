@@ -59,7 +59,7 @@ function issueAt(x,y){
  const p=localPlayer();
  if(role==='online'&&!window._host){
   if(commandMode){sendRemote({type:'order',mode:commandMode,x,y,ids:selected.map(u=>u.id)});commandMode=null;return}
-  if(selected.length){sendRemote({type:'move',x,y,ids:selected.map(u=>u.id)});return}
+  if(selected.length){const enemy=S.players[1-p].units.find(u=>dist(u,{x,y})<.85)||S.players[1-p].buildings.find(b=>dist(b,{x,y})<1.1);if(enemy){sendRemote({type:'order',mode:'attack',x,y,ids:selected.map(u=>u.id)});return}const res=S.resources.find(r=>dist(r,{x,y})<1.8&&r.amount>0);if(res&&selected.some(u=>u.type==='villager')){sendRemote({type:'order',mode:'gather',x,y,ids:selected.map(u=>u.id)});return}sendRemote({type:'move',x,y,ids:selected.map(u=>u.id)});return}
   const hit=S.players[p].units.find(u=>dist(u,{x,y})<.75)||S.players[p].buildings.find(b=>dist(b,{x,y})<1);
   selected=hit?[hit]:[];syncUI();return;
  }
@@ -199,7 +199,7 @@ function applyRemote(cmd){
  if(cmd.type==='move'||cmd.type==='order'){
   if(cmd.type==='move')moveGroup(units,cmd.x,cmd.y);
   else if(cmd.mode.startsWith('build:')){const type=cmd.mode.split(':')[1],cost=BUILD[type];if(cost&&costOK(p,cost)&&tileFree(cmd.x,cmd.y)){pay(p,cost);const b=addBuilding(p,type,cmd.x,cmd.y);b.progress=.15}}
-  else if(cmd.mode==='gather'){const r=S.resources.find(r=>dist(r,{x:cmd.x,y:cmd.y})<2&&r.amount>0);if(r)units.filter(u=>u.type==='villager').forEach(u=>gather(u,r))}
+  else if(cmd.mode==='move')moveGroup(units,cmd.x,cmd.y);else if(cmd.mode==='guard'){const ally=pl.units.find(u=>dist(u,{x:cmd.x,y:cmd.y})<.8);if(ally)units.forEach(u=>{u.guardId=ally.id;u.target={x:ally.x,y:ally.y}})}else if(cmd.mode==='gather'){const r=S.resources.find(r=>dist(r,{x:cmd.x,y:cmd.y})<2&&r.amount>0);if(r)units.filter(u=>u.type==='villager').forEach(u=>gather(u,r))}
   else if(cmd.mode==='repair'){const b=pl.buildings.find(b=>dist(b,{x:cmd.x,y:cmd.y})<2&&b.hp<b.max);if(b)units.filter(u=>u.type==='villager').forEach(u=>u.task={kind:'repair',id:b.id})}
   else if(cmd.mode==='rally'){pl.rally={x:cmd.x,y:cmd.y};units.forEach(u=>u.rally={x:cmd.x,y:cmd.y});buildings.forEach(b=>b.rally={x:cmd.x,y:cmd.y})}
   else if(cmd.mode==='attack')units.forEach(u=>{u.target={x:cmd.x,y:cmd.y};u.task={kind:'attackmove'}});else if(cmd.mode==='patrol')units.forEach(u=>{u.patrol={a:{x:u.x,y:u.y},b:{x:cmd.x,y:cmd.y},returning:false};u.target={x:cmd.x,y:cmd.y};u.task={kind:'patrol'}});else if(cmd.mode==='garrison'){const b=pl.buildings.find(b=>['tc','tower','castle'].includes(b.type)&&dist(b,{x:cmd.x,y:cmd.y})<2);if(b){b.garrisoned=b.garrisoned||[];units.forEach(u=>{if(!u.garrisoned&&b.garrisoned.length<8){u.garrisoned=b.id;u.target=null;u.task=null;b.garrisoned.push(u.id)}})}}
