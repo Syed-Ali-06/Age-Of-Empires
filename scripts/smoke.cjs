@@ -25,7 +25,7 @@ assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'kaykit', 'LICENSE.
 assert.match(html, /three@0\.128\.0/);
 assert.match(html, /GLTFLoader\.js/);
 assert.match(script, /inputMode==='pan'/);
-assert.match(script, /function renderThree\\(/);
+assert.ok(script.includes('function renderThree('), 'Three.js render loop missing');
 
 
 function boot(width, height) {
