@@ -23,7 +23,17 @@ for (const name of ['house', 'castle', 'tree']) {
 }
 assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'kaykit', 'LICENSE.txt')), 'Missing CC0 asset licence');
 assert.match(html, /three@0\.128\.0/);
-assert.match(html, /GLTFLoader\.js/);
+const threePath = path.join(__dirname, '..', 'assets', 'vendor', 'three-r128.min.js');
+const loaderPath = path.join(__dirname, '..', 'assets', 'vendor', 'GLTFLoader-r128.js');
+assert.ok(fs.existsSync(threePath), 'Three.js must be vendored locally, not depend on a CDN');
+assert.ok(fs.existsSync(loaderPath), 'GLTFLoader must be vendored locally');
+new Function(fs.readFileSync(threePath, 'utf8'));
+new Function(fs.readFileSync(loaderPath, 'utf8'));
+assert.match(html, /src="assets\/vendor\/three-r128\.min\.js"/);
+assert.match(html, /src="assets\/vendor\/GLTFLoader-r128\.js"/);
+assert.doesNotMatch(html, /cdn\.jsdelivr\.net\/npm\/three@0\.128\.0/);
+assert.ok(script.includes("3D engine file missing"), 'Missing Three.js must not silently fall back to 2D');
+
 assert.match(html, /\.three-world\{[^}]*z-index:2;pointer-events:none/, '3D canvas must render above the 2D input canvas without blocking input');
 assert.match(html, /#world\{[^}]*z-index:1;background:transparent;pointer-events:auto/, '2D interaction canvas must remain transparent and interactive above the page');
 assert.ok(script.includes("Three.js initialisation failed:"), 'WebGL initialisation failures must be visible to the user');
