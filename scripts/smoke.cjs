@@ -32,8 +32,8 @@ assert.ok(script.includes('draw2d()'), '2D fallback renderer missing');
 assert.match(script, /function makeTerrainTexture3\(\)/, 'Procedural terrain texture generator missing');
 assert.match(script, /new THREE\.CanvasTexture\(c\)/, 'Terrain must use a canvas texture');
 assert.match(script, /opacity:\.32,depthWrite:false/, 'Fog must remain translucent so the battlefield is visible');
-assert.match(script, /<11\)/, 'Scout visibility radius should reveal a useful starting area');
-assert.match(script, /<8\)/, 'Unit visibility radius should reveal the local battlefield');
+assert.ok(script.includes("u.type==='scout'?11:8"), 'Scout visibility radius should reveal a useful starting area');
+assert.ok(script.includes("<9)"), 'Building visibility radius should reveal the local battlefield');
 
 
 
