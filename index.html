@@ -125,7 +125,7 @@ function update(dt){
     }
    }
   }
-  for(const b of pl.buildings)if(b.progress<1)b.progress=Math.min(1,b.progress+dt*.035);
+  for(const b of pl.buildings){if(b.progress<1)b.progress=Math.min(1,b.progress+dt*.035);if(b.queue&&b.queue.length&&pl.pop<pl.cap){const job=b.queue[0];job.remaining-=dt;if(job.remaining<=0){const u=addUnit(p,job.type,b.x+rand(-1,1),b.y+rand(-1,1));if(b.rally)u.target={x:b.rally.x,y:b.rally.y};b.queue.shift();if(p===localPlayer())syncUI()}}}
  }
  updateWeather(dt);
  if(role==='solo'){
