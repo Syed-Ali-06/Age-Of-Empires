@@ -50,12 +50,75 @@ for(let p=0;p<2;p++){for(let b of S.players[p].buildings){if(p===1&&!visible(b.x
 for(let u of S.players[p].units){if(p===1&&!visible(u.x,u.y,0))continue;ctx.beginPath();ctx.fillStyle=p?'#d96b62':'#68b5e7';ctx.arc(u.x*TILE,u.y*TILE,9,0,7);ctx.fill();ctx.strokeStyle='#17252a';ctx.lineWidth=2;ctx.stroke();ctx.font='15px serif';ctx.textAlign='center';ctx.fillText(({villager:'👨‍🌾',scout:'🐎',infantry:'🗡',archer:'🏹',cavalry:'🐴',siege:'💣',royal:'🛡',mamluk:'🐪',longbow:'🏹'})[u.type],u.x*TILE,u.y*TILE+5);if(selected.includes(u)){ctx.strokeStyle='#ffe07a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x*TILE,u.y*TILE,14,0,7);ctx.stroke()}}}
 for(let y=Math.max(0,sy);y<Math.min(H,ey);y++)for(let x=Math.max(0,sx);x<Math.min(W,ex);x++)if(!visible(x,y,0)){ctx.fillStyle='#111a20d9';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}
 ctx.restore();drawWeather(cw,ch);mx.clearRect(0,0,260,180);mx.fillStyle='#526e4d';mx.fillRect(0,0,260,180);for(let p=0;p<2;p++){mx.fillStyle=p?'#e36c60':'#65b9ec';for(let b of S.players[p].buildings)mx.fillRect(b.x/W*260,b.y/H*180,5,5);for(let u of S.players[p].units)mx.fillRect(u.x/W*260,u.y/H*180,2,2)}}
-function update(dt){if(!S||S.winner!==null)return;S.tick++;for(let p=0;p<2;p++){let pl=S.players[p];for(let u of pl.units){if(u.cool>0)u.cool-=dt;if(u.type==='villager'&&u.task){let target=u.task.kind==='gather'?S.resources.find(r=>r.id===u.task.id):S.players[p].buildings.find(b=>b.id===u.task.id);if(!target){u.task=null;continue}if(dist(u,target)>1.1){u.target={x:target.x,y:target.y}}else if(u.task.kind==='gather'){if(target.amount<=0){u.task=null;continue}let typ=target.type==='tree'?'wood':target.type==='gold'?'gold':target.type==='stone'?'stone':'food';let rate=dt*(FACTIONS[pl.faction].bonus.includes('gather')?1.15:1);let n=Math.min(rate*5,target.amount);target.amount-=n;u.carry+=n;u.carryType=typ;if(u.carry>=25){let tc=pl.buildings.find(b=>b.type==='tc');if(tc){pl[typ]+=u.carry;u.carry=0;u.target={x:tc.x,y:tc.y};}else u.task=null}}else if(u.task.kind==='repair'){target.hp=Math.min(target.max,target.hp+dt*8)}}}
-if(u.target){let dx=u.target.x-u.x,dy=u.target.y-u.y,d=Math.hypot(dx,dy);if(d<.18)u.target=null;else{let step=Math.min(d,u.speed*dt*.8);u.x+=dx/d*step;u.y+=dy/d*step}}
-if(u.type!=='villager'){let enemies=S.players[1-p].units.concat(S.players[1-p].buildings),target=enemies.filter(e=>dist(u,e)<u.range).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(target&&u.cool<=0){let mult=target.type==='villager'?1:target.type==='cavalry'&&u.type==='archer'?1.5:target.type==='infantry'&&u.type==='cavalry'?1.5:target.type==='siege'&&u.type==='cavalry'?1.5:1;target.hp-=u.atk*mult;u.cool=1.1;if(target.hp<=0){if(target.type)S.players[1-p].units=S.players[1-p].units.filter(x=>x!==target);else S.players[1-p].buildings=S.players[1-p].buildings.filter(x=>x!==target);if(target.type==='tc')S.winner=p;}}}}
-for(let b of pl.buildings)if(b.progress<1)b.progress=Math.min(1,b.progress+dt*.035)}
-updateWeather(dt);if(role==='solo'){aiClock+=dt;if(aiClock>8){aiClock=0;let e=S.players[1];if(e.food>60&&e.pop<e.cap)addUnit(1,'infantry',e.buildings[0].x-2,e.buildings[0].y);if(e.units.length>8){let tc=S.players[0].buildings[0];e.units.filter(u=>u.type!=='villager').forEach(u=>u.target={x:tc.x,y:tc.y})}}}
-if(role==='online'&&conn&&conn.open&&window._host){if(S.tick%3===0)conn.send({kind:'state',state:S})}
+function update(dt){
+ if(!S||S.winner!==null)return;
+ S.tick++;
+ for(let p=0;p<2;p++){
+  const pl=S.players[p];
+  for(const u of [...pl.units]){
+   if(u.cool>0)u.cool-=dt;
+   if(u.type==='villager'&&u.task){
+    if(u.task.kind==='gather'){
+     const res=S.resources.find(r=>r.id===u.task.id);
+     if(!res||res.amount<=0){u.task=null;u.target=null;continue}
+     const drop=pl.buildings.filter(b=>['tc','mill','camp','lumbercamp','miningcamp','dock'].includes(b.type)).sort((a,b)=>dist(u,a)-dist(u,b))[0]||pl.buildings[0];
+     if(u.task.phase==='drop'){
+      if(drop&&dist(u,drop)>1.25){u.target={x:drop.x,y:drop.y}}
+      else{
+       if(u.carry>0&&u.carryType)pl[u.carryType]+=u.carry;
+       u.carry=0;u.task.phase='gather';u.target={x:res.x,y:res.y};
+      }
+     }else if(dist(u,res)>1.1){u.target={x:res.x,y:res.y}}
+     else{
+      const typ=['tree'].includes(res.type)?'wood':['gold'].includes(res.type)?'gold':['stone'].includes(res.type)?'stone':'food';
+      const bonus=FACTIONS[pl.faction].bonus.includes('gather')?1.15:1;
+      const amount=Math.min(dt*5*bonus,res.amount);
+      res.amount-=amount;u.carry+=amount;u.carryType=typ;
+      if(u.carry>=25||res.amount<=0){u.task.phase='drop';if(drop)u.target={x:drop.x,y:drop.y};else{pl[typ]+=u.carry;u.carry=0;u.task=null}}
+     }
+    }else if(u.task.kind==='repair'){
+     const target=pl.buildings.find(b=>b.id===u.task.id);
+     if(!target){u.task=null;continue}
+     if(dist(u,target)>1.1)u.target={x:target.x,y:target.y};
+     else target.hp=Math.min(target.max,target.hp+dt*8);
+    }
+   }
+   if(u.target){
+    const dx=u.target.x-u.x,dy=u.target.y-u.y,d=Math.hypot(dx,dy);
+    if(d<.18)u.target=null;
+    else{const step=Math.min(d,u.speed*dt*.8);u.x+=dx/d*step;u.y+=dy/d*step}
+   }
+   if(u.type!=='villager'){
+    const enemies=S.players[1-p].units.concat(S.players[1-p].buildings);
+    const target=enemies.filter(e=>dist(u,e)<u.range).sort((a,b)=>dist(u,a)-dist(u,b))[0];
+    if(target&&u.cool<=0){
+     const bonus=target.type==='villager'?1:
+      (target.type==='cavalry'&&['spearman','infantry'].includes(u.type))?1.5:
+      (target.type==='archer'&&u.type==='skirmisher')?1.5:
+      (target.type==='infantry'&&u.type==='cavalry')?1.5:
+      (target.type==='siege'&&u.type==='cavalry')?1.5:1;
+     target.hp-=u.atk*bonus;u.cool=1.1;
+     if(target.hp<=0){
+      if(S.players[1-p].units.includes(target)){S.players[1-p].units=S.players[1-p].units.filter(x=>x!==target);S.players[1-p].pop=Math.max(0,S.players[1-p].pop-1)}
+      else S.players[1-p].buildings=S.players[1-p].buildings.filter(x=>x!==target);
+      if(target.type==='tc')S.winner=p;
+     }
+    }
+   }
+  }
+  for(const b of pl.buildings)if(b.progress<1)b.progress=Math.min(1,b.progress+dt*.035);
+ }
+ updateWeather(dt);
+ if(role==='solo'){
+  aiClock+=dt;
+  if(aiClock>8){
+   aiClock=0;const e=S.players[1];
+   if(e.food>60&&e.pop<e.cap)addUnit(1,'infantry',e.buildings[0].x-2,e.buildings[0].y);
+   if(e.units.length>8){const tc=S.players[0].buildings[0];e.units.filter(u=>u.type!=='villager').forEach(u=>u.target={x:tc.x,y:tc.y})}
+  }
+ }
+ if(role==='online'&&conn&&conn.open&&window._host&&S.tick%3===0)conn.send({kind:'state',state:S});
+}
 function loop(t){let dt=Math.min(.05,(t-last)/1000||.016);last=t;acc+=dt;if(acc>.05){update(acc);acc=0;syncResources();}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 function peerHost(){if(!window.Peer)return toast('Peer connection library did not load. Refresh and try again.');let code=Math.random().toString(36).slice(2,9);peer=new Peer('realm-'+code);peer.on('open',()=>{window._host=true;role='online';$('overlay').classList.add('hidden');$('status').textContent='Waiting for friend';toast('Room code: '+code.toUpperCase()+' — share it with your friend');$('room').value=code.toUpperCase();makeGame($('faction').value,'online');peer.on('connection',c=>{conn=c;c.on('open',()=>{onlineReady=true;toast('Friend connected!');conn.send({kind:'state',state:S})});c.on('data',d=>{if(d.kind==='cmd'){applyRemote(d.cmd)}else if(d.kind==='hello')conn.send({kind:'state',state:S})})})});peer.on('error',e=>toast('Connection error: '+e.type));}
 function peerJoin(){let code=$('room').value.trim();if(!code)return toast('Enter your friend’s room code');if(!window.Peer)return toast('PeerJS failed to load.');peer=new Peer();peer.on('open',()=>{let c=peer.connect('realm-'+code.toLowerCase());conn=c;c.on('open',()=>{role='online';window._host=false;conn.send({kind:'hello'});toast('Connected. Waiting for host state.')});c.on('data',d=>{if(d.kind==='state'){S=d.state;$('overlay').classList.add('hidden');syncUI()} });});peer.on('error',e=>toast('Could not join: '+e.type+'. Check the code and try again.'))}
