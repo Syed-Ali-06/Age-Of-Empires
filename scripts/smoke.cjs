@@ -27,8 +27,8 @@ assert.match(html, /GLTFLoader\.js/);
 assert.match(script, /inputMode==='pan'/);
 assert.ok(script.includes('function renderThree('), 'Three.js render loop missing');
 assert.ok(script.includes('function createBuilding3(b){const age=S.age[b.p],asset='), '3D building age must be defined before bundled model branch');
-assert.match(script, /threeRenderFailed=true/, '3D runtime errors must switch to 2D fallback');
-assert.match(script, /draw2d\\(\\)/, '2D fallback renderer missing');
+assert.ok(script.includes('threeRenderFailed=true'), '3D runtime errors must switch to 2D fallback');
+assert.ok(script.includes('draw2d()'), '2D fallback renderer missing');
 
 
 
