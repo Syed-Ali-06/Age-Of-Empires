@@ -29,6 +29,12 @@ assert.ok(script.includes('function renderThree('), 'Three.js render loop missin
 assert.ok(script.includes('function createBuilding3(b){const age=S.age[b.p],asset='), '3D building age must be defined before bundled model branch');
 assert.ok(script.includes('threeRenderFailed=true'), '3D runtime errors must switch to 2D fallback');
 assert.ok(script.includes('draw2d()'), '2D fallback renderer missing');
+assert.match(script, /function makeTerrainTexture3\(\)/, 'Procedural terrain texture generator missing');
+assert.match(script, /new THREE\.CanvasTexture\(c\)/, 'Terrain must use a canvas texture');
+assert.match(script, /opacity:\.32,depthWrite:false/, 'Fog must remain translucent so the battlefield is visible');
+assert.match(script, /<11\)/, 'Scout visibility radius should reveal a useful starting area');
+assert.match(script, /<8\)/, 'Unit visibility radius should reveal the local battlefield');
+
 
 
 
