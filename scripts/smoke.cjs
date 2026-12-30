@@ -1,0 +1,71 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(s => s.trim());
+assert.ok(scripts.length, 'Expected an inline game script');
+const script = scripts.at(-1);
+new Function(script); // Parse check before runtime checks.
+
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+assert.equal(new Set(ids).size, ids.length, 'HTML contains duplicate IDs');
+const references = [...script.matchAll(/\$\(['"]([^'"]+)['"]\)/g)].map(m => m[1]);
+for (const id of new Set(references)) assert.ok(ids.includes(id), 'Missing DOM element #' + id);
+
+function boot(width, height) {
+  const noop = () => {};
+  const context = new Proxy({}, {
+    get(target, key) { return target[key] ?? (target[key] = noop); },
+    set(target, key, value) { target[key] = value; return true; }
+  });
+  const makeElement = id => {
+    const listeners = {};
+    const classes = new Set();
+    return {
+      id, children: [], listeners, style: {}, value: '', textContent: '', disabled: false,
+      classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
+      addEventListener: (name, fn) => { listeners[name] = fn; },
+      appendChild(child) { this.children.push(child); },
+      set innerHTML(value) { this.children = []; },
+      getBoundingClientRect() { return { left: 0, top: 0, width, height }; },
+      getContext() { return context; },
+      querySelector() { return makeElement('strong'); },
+      setPointerCapture: noop,
+      get clientWidth() { return width; },
+      get clientHeight() { return height; }
+    };
+  };
+  const elements = Object.fromEntries(ids.map(id => [id, makeElement(id)]));
+  const document = { getElementById: id => elements[id] || null, createElement: tag => makeElement(tag) };
+  const window = { addEventListener: noop, devicePixelRatio: 1 };
+  const frames = [];
+  const run = new Function('window', 'document', 'requestAnimationFrame', 'devicePixelRatio', 'setTimeout', 'clearTimeout', script);
+  run(window, document, fn => frames.push(fn), 1, () => 1, noop);
+  assert.equal(typeof elements.solo.onclick, 'function', 'Practice button handler was not attached');
+  assert.equal(typeof elements.host.onclick, 'function', 'Host button handler was not attached');
+  assert.equal(typeof elements.join.onclick, 'function', 'Join button handler was not attached');
+  elements.solo.onclick();
+  assert.ok(elements.overlay.classList.contains('hidden'), 'Practice did not close the start overlay');
+  assert.ok(elements.actions.children.some(b => b.textContent === 'Build'), 'Core Build action did not appear');
+  assert.ok(elements.actions.children.some(b => b.textContent === 'Villager'), 'Core Villager action did not appear');
+  for (let i = 0; i < 8; i++) {
+    const frame = frames.shift();
+    assert.equal(typeof frame, 'function', 'Animation frame was not scheduled');
+    frame(16 * (i + 1));
+  }
+  const build = elements.actions.children.find(b => b.textContent === 'Build');
+  build.onclick();
+  assert.ok(elements.actions.children.some(b => b.textContent.startsWith('house')), 'Build menu did not open');
+  return { width, height, practice: 'PASS', animationFrames: 8, buildMenu: 'PASS' };
+}
+
+const desktop = boot(1440, 900);
+const mobile = boot(390, 844);
+console.log(JSON.stringify({
+  syntax: 'PASS',
+  domIds: 'PASS',
+  desktop,
+  mobile,
+  note: 'Headless DOM smoke test; not a substitute for real-device/browser and network testing.'
+}, null, 2));
