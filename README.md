@@ -12,8 +12,9 @@ An original browser-based medieval real-time strategy game, inspired by classic 
 - Houses increase population; farms produce food; livestock pens periodically breed sheep.
 - Core economy and military buildings: Town Centre, houses, farms, mill, lumber/mining camps, market, dock, barracks, archery range, stable, siege workshop, blacksmith, monastery, walls, gates, towers, castle and Wonder.
 - Market buy/sell actions, unit production queues and rally points.
-- Four age levels, basic technologies, infantry, spearmen, archers, skirmishers, cavalry, siege units, monks and ships.
-- Basic combat counters, a simple practice AI, weather effects, conquest and Wonder victory timers.
+- Four age levels with age-gated buildings/units, basic technologies, infantry, spearmen, archers, skirmishers, cavalry, siege units, monks and ships.
+- Basic counter bonuses, monk healing/conversion, patrol orders, stances, garrison/ungarrison, production queues and rally points.
+- A simple practice AI, weather effects, conquest and Wonder victory timers.
 - Experimental private 1v1 room-code connection using PeerJS. The host runs the simulation and guests send commands to the host.
 
 ## Run on a phone or laptop
@@ -34,7 +35,7 @@ This is still an evolving prototype, not a feature-complete Age of Empires-scale
 
 - Online 1v1 command routing is implemented as an initial host-authoritative flow, but has **not yet been verified between two real devices**. Reconnection, host migration, robust relay/TURN support and disconnect recovery are not implemented.
 - Full A* pathfinding, terrain height advantages, water terrain and naval combat rules need implementation.
-- Campaign missions, diplomacy, relic victory, garrisoning, formations, stances, proper patrol behaviour and advanced siege weapons/tactics remain incomplete.
+- Campaign missions, diplomacy, relic victory, formations and advanced siege weapons/tactics remain incomplete.
 - Monastery conversion/healing and several unit counter interactions still need balancing and testing.
 - The ten requested historical factions and their unique units/buildings are deliberately deferred until the core game and real-device multiplayer are proven stable, as requested.
 - The 15–20 minute match target has not been balanced or play-tested.
